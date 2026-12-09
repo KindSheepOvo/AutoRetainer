@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "submodules": [
+    {
+      "path": "ECommons",
+      "url": "https://github.com/NightmareXIV/ECommons.git",
+      "base": "bd8644afaf4d7d6442a7bddda9ae757a5d1eb9ba",
+      "patch": "patches/submodules/ECommons.patch",
+      "sha256": "0b3078d2d92404c8798e500559664b9a00083efe5e035e21ecbb856a21c1506b",
+      "result_tree": "23f2c62c4da93d0754e995bf812604b6d1b6cf2c",
+      "source_commit": "ca3559741fbffa1ce6a4d05984dd37ea24b8be37"
+    },
+    {
+      "path": "AutoRetainerAPI",
+      "url": "https://github.com/PunishXIV/AutoRetainerAPI.git",
+      "base": "7935af4cc26f7442323c22c9650f5be9a78b16ef",
+      "patch": "patches/submodules/AutoRetainerAPI.patch",
+      "sha256": "80f9b02b3e5415d479713e640c14c5a6ca42ff8d91b4ac1062648749951f4147",
+      "result_tree": "3d905b3383770b978bb835456a3e426e9e918573",
+      "source_commit": "62cf318e5c907885d9d38f78e61352f566a1bf00"
+    }
+  ]
+}
