@@ -1,0 +1,24 @@
+diff --git a/AutoRetainerAPI/Configuration/EntrustPlan.cs b/AutoRetainerAPI/Configuration/EntrustPlan.cs
+index 2d4466685acfc8403aa8bc22fb7356a5cc75a3aa..c9c40381e6b3b07d54f0ed956be6d9bea44c112c 100644
+--- a/AutoRetainerAPI/Configuration/EntrustPlan.cs
++++ b/AutoRetainerAPI/Configuration/EntrustPlan.cs
+@@ -14,5 +14,7 @@ public class EntrustPlan
+     public Dictionary<uint, int> EntrustItemsAmountToKeep = [];
+     public bool AllowEntrustFromArmory = false;
+     public bool ManualPlan = false;
++    public bool Forced = false;
++    public List<uint> ExcludeItems = [];
+     public bool ExcludeProtected = false;
+ }
+diff --git a/AutoRetainerAPI/Configuration/InventoryManagementSettings.cs b/AutoRetainerAPI/Configuration/InventoryManagementSettings.cs
+index 0698365f0c5f02a7961f9a410f4b1e4b43e4f91c..b73546d93617329b180d4efe9a433ef9afae69a7 100644
+--- a/AutoRetainerAPI/Configuration/InventoryManagementSettings.cs
++++ b/AutoRetainerAPI/Configuration/InventoryManagementSettings.cs
+@@ -32,6 +32,7 @@ public sealed unsafe class InventoryManagementSettings
+     public bool IMEnableNpcSell = false;
+     public bool AllowSellFromArmory = false;
+     public bool EnableCabinetAutoDelivery = false;
++    public bool CabinetOnlyNonGear = false;
+     public bool EnableMirageAutoDelivery = false;
+ 
+     public bool AdditionModeProtectList = true;

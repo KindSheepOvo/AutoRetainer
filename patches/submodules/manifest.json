@@ -17,7 +17,12 @@
       "patch": "patches/submodules/AutoRetainerAPI.patch",
       "sha256": "80f9b02b3e5415d479713e640c14c5a6ca42ff8d91b4ac1062648749951f4147",
       "result_tree": "3d905b3383770b978bb835456a3e426e9e918573",
-      "source_commit": "62cf318e5c907885d9d38f78e61352f566a1bf00"
+      "source_commit": "62cf318e5c907885d9d38f78e61352f566a1bf00",
+      "compatibility": {
+        "patch": "patches/submodules/AutoRetainerAPI.compat.patch",
+        "sha256": "5b18190976d2265d2d8cf05517b569106814878f0c5026afa5c3eb16bae32963",
+        "result_tree": "55b2661dadaa64736802cb02f20cedf79db0485c"
+      }
     }
   ]
 }

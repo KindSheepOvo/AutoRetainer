@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply locked localization patches without changing submodule HEAD or real indexes."""
+"""Apply locked localization and compatibility patches without changing submodule HEAD or real indexes."""
 import hashlib
 import json
 import os
@@ -60,6 +60,17 @@ def rollback(repo, base, added):
     git(repo, "restore", "--source=" + base, "--worktree", "--", ".")
 
 
+def locked_patch(module, entry, filename):
+    patch = ROOT / "patches/submodules" / filename
+    if entry["patch"] != patch.relative_to(ROOT).as_posix():
+        raise RuntimeError(f"{module}: unexpected patch path")
+    if not re.fullmatch(r"[0-9a-f]{40}", entry["result_tree"]):
+        raise RuntimeError(f"{module}: invalid result_tree")
+    if hashlib.sha256(patch.read_bytes()).hexdigest() != entry["sha256"]:
+        raise RuntimeError(f"{module}: {patch.name} patch checksum mismatch")
+    return patch
+
+
 def main():
     data = json.loads(LOCK.read_text(encoding="utf-8"))
     if data.get("schema") != 1 or len(data.get("submodules", [])) != 2:
@@ -75,11 +86,14 @@ def main():
             for key in ("base", "result_tree", "source_commit"):
                 if not re.fullmatch(r"[0-9a-f]{40}", entry[key]):
                     raise RuntimeError(f"{name}: invalid {key}")
-            patch = ROOT / "patches/submodules" / (name + ".patch")
-            if entry["patch"] != patch.relative_to(ROOT).as_posix():
-                raise RuntimeError(f"{name}: unexpected patch path")
-            if hashlib.sha256(patch.read_bytes()).hexdigest() != entry["sha256"]:
-                raise RuntimeError(f"{name}: patch checksum mismatch")
+            layers = [(locked_patch(name, entry, name + ".patch"), entry["result_tree"])]
+            compatibility = entry.get("compatibility")
+            if compatibility is not None:
+                if name != "AutoRetainerAPI":
+                    raise RuntimeError(f"{name}: unexpected compatibility layer")
+                patch = locked_patch(name, compatibility, name + ".compat.patch")
+                layers.append((patch, compatibility["result_tree"]))
+            target_tree = layers[-1][1]
             repo = ROOT / name
             if output(repo, "rev-parse", "--show-toplevel") != str(repo):
                 raise RuntimeError(f"{name}: submodule is not initialized")
@@ -98,34 +112,39 @@ def main():
             env = os.environ.copy()
             env["GIT_INDEX_FILE"] = str(Path(temp) / (name + ".index"))
             git(repo, "read-tree", base_tree, env=env)
-            git(repo, "apply", "--cached", "--check", "--binary", str(patch), env=env)
-            git(repo, "apply", "--cached", "--binary", str(patch), env=env)
-            if output(repo, "write-tree", env=env) != entry["result_tree"]:
-                raise RuntimeError(f"{name}: patch result tree mismatch")
-            added = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r",
-                        "--diff-filter=A", "-z", base_tree, entry["result_tree"]).stdout
-            added = [p.decode() for p in added.split(b"\0") if p]
+            for patch, tree in layers:
+                git(repo, "apply", "--cached", "--check", "--binary", str(patch), env=env)
+                git(repo, "apply", "--cached", "--binary", str(patch), env=env)
+                if output(repo, "write-tree", env=env) != tree:
+                    raise RuntimeError(f"{name}: {patch.name} patch result tree mismatch")
+            added = set()
+            for _, tree in layers:
+                paths = git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r",
+                            "--diff-filter=A", "-z", base_tree, tree).stdout
+                added.update(p.decode() for p in paths.split(b"\0") if p)
             if matches(repo, base_tree, env):
-                git(repo, "apply", "--check", "--binary", str(patch))
-                plans.append((repo, entry, env, added, False))
-            elif matches(repo, entry["result_tree"], env):
-                plans.append((repo, entry, env, added, True))
+                git(repo, "apply", "--check", "--binary", str(layers[0][0]))
+                plans.append((repo, entry, layers, env, sorted(added), False))
+            elif matches(repo, target_tree, env):
+                plans.append((repo, entry, layers, env, sorted(added), True))
             else:
                 raise RuntimeError(f"{name}: dirty working tree (including untracked/ignored files) or partial patch")
 
         # No worktree changes occur until every module passes preflight.
         changed = []
         try:
-            for repo, entry, env, added, applied in plans:
+            for repo, entry, layers, env, added, applied in plans:
+                target_tree = layers[-1][1]
                 if not applied:
                     # Recheck immediately before writing, then retain rollback information.
                     if not matches(repo, entry["base"], env):
                         raise RuntimeError(f"{repo.name}: changed after preflight")
                     changed.append((repo, entry, env, added))
-                    git(repo, "apply", "--binary", str(ROOT / entry["patch"]))
-                if not matches(repo, entry["result_tree"], env):
+                    for patch, _ in layers:
+                        git(repo, "apply", "--binary", str(patch))
+                if not matches(repo, target_tree, env):
                     raise RuntimeError(f"{repo.name}: working tree verification failed")
-                print(f"{repo.name}: {'already applied' if applied else 'applied'}; verified {entry['result_tree']}")
+                print(f"{repo.name}: {'already applied' if applied else 'applied'}; verified {target_tree}")
         except BaseException:
             errors = []
             for repo, entry, env, added in reversed(changed):
