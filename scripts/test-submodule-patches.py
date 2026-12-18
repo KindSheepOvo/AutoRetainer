@@ -40,7 +40,11 @@ with tempfile.TemporaryDirectory(prefix="autoretainer-patch-test-") as temp:
                              entry["source_commit"] + "^{commit}", ok=False)
         assert source_present.returncode != 0, "Fixture unexpectedly includes localization fork commit"
     print("PASS official-base-only fixture; localization fork commits are absent")
-    original_patches = {entry["patch"]: (root / entry["patch"]).read_bytes() for entry in entries}
+    original_patches = {
+        layer["patch"]: (root / layer["patch"]).read_bytes()
+        for entry in entries
+        for layer in (entry, entry.get("compatibility", entry))
+    }
 
     def reset():
         lock.write_bytes(original_lock)
@@ -90,10 +94,16 @@ with tempfile.TemporaryDirectory(prefix="autoretainer-patch-test-") as temp:
         run("git", "-C", str(repo), "read-tree", entry["base"], env=env)
         run("git", "-C", str(repo), "add", "-A", "--", ".", env=env)
         tree = run("git", "-C", str(repo), "write-tree", env=env).stdout.decode().strip()
-        assert tree == entry["result_tree"]
+        target = entry.get("compatibility", entry)
+        assert tree == target["result_tree"]
+        run("git", "-C", str(repo), "read-tree", entry["base"], env=env)
+        run("git", "-C", str(repo), "apply", "--cached", "--binary",
+            str(root / entry["patch"]), env=env)
+        locale_tree = run("git", "-C", str(repo), "write-tree", env=env).stdout.decode().strip()
+        assert locale_tree == entry["result_tree"]
         assert git(repo, "rev-parse", "HEAD") == entry["base"]
         assert git(repo, "write-tree") == git(repo, "rev-parse", entry["base"] + "^{tree}")
-        print(f"PASS exact locked localized tree {entry['path']}: {tree}")
+        print(f"PASS exact locked localization and final trees {entry['path']}: {locale_tree}, {tree}")
     print("PASS clean application and idempotent repeat")
 
     reset()
@@ -101,6 +111,23 @@ with tempfile.TemporaryDirectory(prefix="autoretainer-patch-test-") as temp:
     data["submodules"][1]["sha256"] = "0" * 64
     lock.write_text(json.dumps(data))
     reject("second-module checksum rejects all before changes", "checksum mismatch")
+
+    reset()
+    data = json.loads(original_lock)
+    data["submodules"][1]["compatibility"]["sha256"] = "0" * 64
+    lock.write_text(json.dumps(data))
+    reject("compatibility checksum rejects all before changes", "AutoRetainerAPI.compat.patch patch checksum mismatch")
+
+    reset()
+    data = json.loads(original_lock)
+    api = data["submodules"][1]
+    api["compatibility"]["result_tree"] = api["result_tree"]
+    lock.write_text(json.dumps(data))
+    reject("wrong compatibility result rejects all before changes", "AutoRetainerAPI.compat.patch patch result tree mismatch")
+
+    reset()
+    git(root / "AutoRetainerAPI", "apply", "--binary", str(root / entries[1]["patch"]))
+    reject("localization-only tree is rejected as partial", "dirty working tree")
 
     reset()
     git(root / "AutoRetainerAPI", "checkout", "--quiet", "--detach", entries[1]["base"] + "^")
@@ -146,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix="autoretainer-patch-test-") as temp:
     (wrapper / "git").write_text(
         "#!/usr/bin/env python3\nimport os,sys\n"
         "a=sys.argv[1:]\n"
-        "if 'apply' in a and '--cached' not in a and '--check' not in a and a[1].endswith('/AutoRetainerAPI'):\n"
+        "if 'apply' in a and '--cached' not in a and '--check' not in a and a[-1].endswith('/AutoRetainerAPI.compat.patch'):\n"
         " print('injected application failure',file=sys.stderr);sys.exit(1)\n"
         f"os.execv({real_git!r},[{real_git!r}]+a)\n")
     (wrapper / "git").chmod(0o755)
