@@ -1,0 +1,46 @@
+name: Verify AutoRetainer API compatibility
+
+on:
+  push:
+    branches:
+      - verify/ar-api-compat-dec19
+
+permissions:
+  contents: read
+
+jobs:
+  build-only:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Apply verified submodule patches
+        run: python3 scripts/apply-submodule-patches.py
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Prepare Dalamud libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/dalamud
+          curl -L --retry 3 --fail -o /tmp/dalamud.zip https://goatcorp.github.io/dalamud-distrib/latest.zip
+          sha256sum /tmp/dalamud.zip
+          python3 -m zipfile -e /tmp/dalamud.zip /tmp/dalamud
+      - name: Build plugin
+        env:
+          CI: true
+          DALAMUD_HOME: /tmp/dalamud
+        run: dotnet build AutoRetainer/AutoRetainer.csproj -c Release -p:EnableWindowsTargeting=true
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: AutoRetainer-verification-${{ github.sha }}
+          path: |
+            AutoRetainer/bin/Release/AutoRetainer/latest.zip
+            AutoRetainer/bin/Release/AutoRetainer/AutoRetainer.json
+          if-no-files-found: error
