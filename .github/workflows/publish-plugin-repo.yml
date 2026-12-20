@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PLUGIN_NAME: AutoRetainer
-      PUBLISH_REPOSITORY: LienChan666/DalamudPlugins
+      PUBLISH_REPOSITORY: KindSheepOvo/DalamudPlugins
       PUBLISH_BRANCH: master
 
     steps:

@@ -12,5 +12,5 @@
 在 Dalamud 的自定义插件仓库中添加：
 
 ```text
-https://raw.githubusercontent.com/LienChan666/DalamudPlugins/refs/heads/master/pluginmaster.json
+https://raw.githubusercontent.com/KindSheepOvo/DalamudPlugins/refs/heads/master/pluginmaster.json
 ```
